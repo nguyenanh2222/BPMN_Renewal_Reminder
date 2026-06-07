@@ -1,0 +1,525 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_ReminderRenewal" targetNamespace="http://example.com/bpmn/reminder-renewal" exporter="Camunda Modeler" exporterVersion="5.47.0">
+  <bpmn:process id="Process_RenewalReminder" isExecutable="true">
+    <bpmn:laneSet id="LaneSet_RenewalReminder">
+      <bpmn:lane id="Lane_Dev" name="Dev">
+        <bpmn:flowNodeRef>Task_ImplementLoanAutomateLogic</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_ImplementNoticeTemplateEngine</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_DeployScheduler</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>EndEvent_ConfigComplete</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>IntermediateCatchEvent_ScheduledTrigger</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_BA" name="BA">
+        <bpmn:flowNodeRef>UserTask_DefineToleranceRules</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>UserTask_ConfigureNotificationSchedule</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ServiceTask_PrepareNotificationContent</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>SendTask_NotifyOneTime</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>StartEvent_OneTimeContract</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>StartEvent_Config</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>EndEvent_OneTimeComplete</bpmn:flowNodeRef>
+        <bpmn:childLaneSet id="LaneSet_00h9oqi" />
+      </bpmn:lane>
+      <bpmn:lane id="Lane_System" name="System">
+        <bpmn:flowNodeRef>ServiceTask_CheckReceiptStatus</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>SendTask_NotifyPaidFull</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>SendTask_NotifyPartial</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>SendTask_NotifyNoReceipt</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ServiceTask_ConfirmReceipt</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>UserTask_GoToPaymentGateway</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ServiceTask_ApplyLoanAutomate</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>IntermediateCatchEvent_TolerancePeriod</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>EndEvent_LapsedTolerance</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>IntermediateCatchEvent_15DaysBeforeRenewal</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>EndEvent_Active</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ExclusiveGateway_ReceiptStatus</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>EndEvent_ActiveViaLoan</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>EndEvent_Lapsed</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ExclusiveGateway_LoanDecision</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_Customer" name="Customer">
+        <bpmn:flowNodeRef>StartEvent_PeriodicContract</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="StartEvent_PeriodicContract" name="Start (Periodic Payment)">
+      <bpmn:outgoing>Flow_StartToTimer</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:startEvent id="StartEvent_OneTimeContract" name="Start (One-time Payment)">
+      <bpmn:outgoing>Flow_StartOneTimeToBA</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:startEvent id="StartEvent_Config" name="Start Configuration">
+      <bpmn:outgoing>Flow_ConfigToToleranceRules</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:intermediateCatchEvent id="IntermediateCatchEvent_15DaysBeforeRenewal" name="15 Days Before Renewal">
+      <bpmn:incoming>Flow_StartToTimer</bpmn:incoming>
+      <bpmn:outgoing>Flow_TimerToCheckReceipt</bpmn:outgoing>
+      <bpmn:timerEventDefinition>
+        <bpmn:timeDuration>PT15D</bpmn:timeDuration>
+      </bpmn:timerEventDefinition>
+    </bpmn:intermediateCatchEvent>
+    <bpmn:serviceTask id="ServiceTask_CheckReceiptStatus" name="Check Receipt Status">
+      <bpmn:incoming>Flow_TimerToCheckReceipt</bpmn:incoming>
+      <bpmn:outgoing>Flow_05j3h9x</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="ExclusiveGateway_ReceiptStatus" name="Receipt Status?">
+      <bpmn:incoming>Flow_ConfirmReceiptToGateway</bpmn:incoming>
+      <bpmn:incoming>Flow_05j3h9x</bpmn:incoming>
+      <bpmn:outgoing>Flow_ReceiptFull</bpmn:outgoing>
+      <bpmn:outgoing>Flow_ReceiptPartial</bpmn:outgoing>
+      <bpmn:outgoing>Flow_ReceiptNone</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:sendTask id="SendTask_NotifyPaidFull" name="Renewal Notice (SMS/Email)">
+      <bpmn:documentation>color: blue; noticeType: Renewal Notice; icon: email</bpmn:documentation>
+      <bpmn:incoming>Flow_ReceiptFull</bpmn:incoming>
+      <bpmn:outgoing>Flow_NotifyPaidFullToActive</bpmn:outgoing>
+    </bpmn:sendTask>
+    <bpmn:endEvent id="EndEvent_Active" name="Active">
+      <bpmn:incoming>Flow_NotifyPaidFullToActive</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sendTask id="SendTask_NotifyPartial" name="Billing Notice (SMS/Email)">
+      <bpmn:documentation>color: purple; noticeType: Billing Notice; icon: invoice</bpmn:documentation>
+      <bpmn:incoming>Flow_ReceiptPartial</bpmn:incoming>
+      <bpmn:outgoing>Flow_NotifyPartialToLoanAutomate</bpmn:outgoing>
+    </bpmn:sendTask>
+    <bpmn:serviceTask id="ServiceTask_ApplyLoanAutomate" name="Apply Loan Automate">
+      <bpmn:incoming>Flow_NotifyPartialToLoanAutomate</bpmn:incoming>
+      <bpmn:outgoing>Flow_ApplyLoanToLoanDecision</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="ExclusiveGateway_LoanDecision" name="Loan Decision?">
+      <bpmn:incoming>Flow_ApplyLoanToLoanDecision</bpmn:incoming>
+      <bpmn:outgoing>Flow_LoanApproved</bpmn:outgoing>
+      <bpmn:outgoing>Flow_LoanRejected</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="EndEvent_ActiveViaLoan" name="Active via Loan">
+      <bpmn:incoming>Flow_LoanApproved</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="EndEvent_Lapsed" name="Lapsed">
+      <bpmn:incoming>Flow_LoanRejected</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sendTask id="SendTask_NotifyNoReceipt" name="Lapse Notice (SMS/Email)">
+      <bpmn:documentation>color: red; noticeType: Lapse Notice; icon: warning</bpmn:documentation>
+      <bpmn:incoming>Flow_ReceiptNone</bpmn:incoming>
+      <bpmn:outgoing>Flow_NotifyNoReceiptToTolerance</bpmn:outgoing>
+    </bpmn:sendTask>
+    <bpmn:intermediateCatchEvent id="IntermediateCatchEvent_TolerancePeriod" name="Tolerance Period">
+      <bpmn:incoming>Flow_NotifyNoReceiptToTolerance</bpmn:incoming>
+      <bpmn:outgoing>Flow_ToleranceToLapsed</bpmn:outgoing>
+      <bpmn:timerEventDefinition>
+        <bpmn:timeDuration>PT7D</bpmn:timeDuration>
+      </bpmn:timerEventDefinition>
+    </bpmn:intermediateCatchEvent>
+    <bpmn:endEvent id="EndEvent_LapsedTolerance" name="Lapsed">
+      <bpmn:incoming>Flow_ToleranceToLapsed</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:userTask id="UserTask_GoToPaymentGateway" name="Go to Payment Gateway">
+      <bpmn:incoming>Flow_NotifyNoReceiptToPaymentGateway</bpmn:incoming>
+      <bpmn:outgoing>Flow_PaymentGatewayToConfirmReceipt</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:serviceTask id="ServiceTask_ConfirmReceipt" name="Confirm Receipt">
+      <bpmn:incoming>Flow_PaymentGatewayToConfirmReceipt</bpmn:incoming>
+      <bpmn:outgoing>Flow_ConfirmReceiptToGateway</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:userTask id="UserTask_DefineToleranceRules" name="Define Tolerance Rules">
+      <bpmn:incoming>Flow_ConfigToToleranceRules</bpmn:incoming>
+      <bpmn:outgoing>Flow_ToleranceRulesToLoanAutomation</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:task id="Task_ImplementLoanAutomateLogic" name="Implement Loan Automate Logic">
+      <bpmn:incoming>Flow_ToleranceRulesToLoanAutomation</bpmn:incoming>
+      <bpmn:outgoing>Flow_LoanAutomationToNoticeEngine</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:task id="Task_ImplementNoticeTemplateEngine" name="Implement Notice Template Engine">
+      <bpmn:incoming>Flow_LoanAutomationToNoticeEngine</bpmn:incoming>
+      <bpmn:outgoing>Flow_NoticeEngineToEnd</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:endEvent id="EndEvent_ConfigComplete" name="Configuration Complete">
+      <bpmn:incoming>Flow_NoticeEngineToEnd</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:userTask id="UserTask_ConfigureNotificationSchedule" name="Configure Notification Schedule">
+      <bpmn:incoming>Flow_StartOneTimeToBA</bpmn:incoming>
+      <bpmn:outgoing>Flow_BAToDeployScheduler</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:task id="Task_DeployScheduler" name="Deploy Scheduler / set cron">
+      <bpmn:incoming>Flow_BAToDeployScheduler</bpmn:incoming>
+      <bpmn:outgoing>Flow_DeploySchedulerToScheduledTrigger</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:intermediateCatchEvent id="IntermediateCatchEvent_ScheduledTrigger" name="Scheduled Trigger">
+      <bpmn:incoming>Flow_DeploySchedulerToScheduledTrigger</bpmn:incoming>
+      <bpmn:outgoing>Flow_ScheduledTriggerToPrepareContent</bpmn:outgoing>
+      <bpmn:timerEventDefinition>
+        <bpmn:timeCycle>R/PT1D</bpmn:timeCycle>
+      </bpmn:timerEventDefinition>
+    </bpmn:intermediateCatchEvent>
+    <bpmn:serviceTask id="ServiceTask_PrepareNotificationContent" name="Prepare Notification Content">
+      <bpmn:incoming>Flow_ScheduledTriggerToPrepareContent</bpmn:incoming>
+      <bpmn:outgoing>Flow_PrepareContentToNotifyOneTime</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sendTask id="SendTask_NotifyOneTime" name="Notify One-time (SMS/Email)">
+      <bpmn:incoming>Flow_PrepareContentToNotifyOneTime</bpmn:incoming>
+      <bpmn:outgoing>Flow_NotifyOneTimeToEnd</bpmn:outgoing>
+    </bpmn:sendTask>
+    <bpmn:endEvent id="EndEvent_OneTimeComplete" name="One-time Notification Complete">
+      <bpmn:incoming>Flow_NotifyOneTimeToEnd</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:dataObject id="DataObject_Contract" name="Contract" />
+    <bpmn:dataObject id="DataObject_ReceiptStatus" name="ReceiptStatus" />
+    <bpmn:dataObject id="DataObject_RiderList" name="RiderList" />
+    <bpmn:dataObject id="DataObject_ToleranceConfig" name="ToleranceConfig" />
+    <bpmn:dataObject id="DataObject_LoanPolicy" name="LoanPolicy" />
+    <bpmn:dataObject id="DataObject_NotificationConfig" name="NotificationConfig" />
+    <bpmn:dataObject id="DataObject_NoticeTemplate" name="NoticeTemplate" />
+    <bpmn:dataObjectReference id="DataObjectRef_Contract" name="Contract" dataObjectRef="DataObject_Contract" />
+    <bpmn:dataObjectReference id="DataObjectRef_ReceiptStatus" name="ReceiptStatus" dataObjectRef="DataObject_ReceiptStatus" />
+    <bpmn:dataObjectReference id="DataObjectRef_RiderList" name="RiderList" dataObjectRef="DataObject_RiderList" />
+    <bpmn:dataObjectReference id="DataObjectRef_ToleranceConfig" name="ToleranceConfig" dataObjectRef="DataObject_ToleranceConfig" />
+    <bpmn:dataObjectReference id="DataObjectRef_LoanPolicy" name="LoanPolicy" dataObjectRef="DataObject_LoanPolicy" />
+    <bpmn:dataObjectReference id="DataObjectRef_NotificationConfig" name="NotificationConfig" dataObjectRef="DataObject_NotificationConfig" />
+    <bpmn:dataObjectReference id="DataObjectRef_NoticeTemplate" name="NoticeTemplate" dataObjectRef="DataObject_NoticeTemplate" />
+    <bpmn:sequenceFlow id="Flow_StartToTimer" sourceRef="StartEvent_PeriodicContract" targetRef="IntermediateCatchEvent_15DaysBeforeRenewal" />
+    <bpmn:sequenceFlow id="Flow_TimerToCheckReceipt" sourceRef="IntermediateCatchEvent_15DaysBeforeRenewal" targetRef="ServiceTask_CheckReceiptStatus" />
+    <bpmn:sequenceFlow id="Flow_ReceiptFull" name="Paid fully" sourceRef="ExclusiveGateway_ReceiptStatus" targetRef="SendTask_NotifyPaidFull" />
+    <bpmn:sequenceFlow id="Flow_NotifyPaidFullToActive" sourceRef="SendTask_NotifyPaidFull" targetRef="EndEvent_Active" />
+    <bpmn:sequenceFlow id="Flow_ReceiptPartial" name="Premium missing" sourceRef="ExclusiveGateway_ReceiptStatus" targetRef="SendTask_NotifyPartial" />
+    <bpmn:sequenceFlow id="Flow_NotifyPartialToLoanAutomate" sourceRef="SendTask_NotifyPartial" targetRef="ServiceTask_ApplyLoanAutomate" />
+    <bpmn:sequenceFlow id="Flow_ApplyLoanToLoanDecision" sourceRef="ServiceTask_ApplyLoanAutomate" targetRef="ExclusiveGateway_LoanDecision" />
+    <bpmn:sequenceFlow id="Flow_LoanApproved" name="Approved" sourceRef="ExclusiveGateway_LoanDecision" targetRef="EndEvent_ActiveViaLoan" />
+    <bpmn:sequenceFlow id="Flow_LoanRejected" name="Rejected" sourceRef="ExclusiveGateway_LoanDecision" targetRef="EndEvent_Lapsed" />
+    <bpmn:sequenceFlow id="Flow_ReceiptNone" name="No Receipt" sourceRef="ExclusiveGateway_ReceiptStatus" targetRef="SendTask_NotifyNoReceipt" />
+    <bpmn:sequenceFlow id="Flow_NotifyNoReceiptToTolerance" sourceRef="SendTask_NotifyNoReceipt" targetRef="IntermediateCatchEvent_TolerancePeriod" />
+    <bpmn:sequenceFlow id="Flow_ToleranceToLapsed" sourceRef="IntermediateCatchEvent_TolerancePeriod" targetRef="EndEvent_LapsedTolerance" />
+    <bpmn:sequenceFlow id="Flow_NotifyNoReceiptToPaymentGateway" sourceRef="SendTask_NotifyNoReceipt" targetRef="UserTask_GoToPaymentGateway" />
+    <bpmn:sequenceFlow id="Flow_PaymentGatewayToConfirmReceipt" sourceRef="UserTask_GoToPaymentGateway" targetRef="ServiceTask_ConfirmReceipt" />
+    <bpmn:sequenceFlow id="Flow_ConfirmReceiptToGateway" sourceRef="ServiceTask_ConfirmReceipt" targetRef="ExclusiveGateway_ReceiptStatus" />
+    <bpmn:sequenceFlow id="Flow_ConfigToToleranceRules" sourceRef="StartEvent_Config" targetRef="UserTask_DefineToleranceRules" />
+    <bpmn:sequenceFlow id="Flow_ToleranceRulesToLoanAutomation" sourceRef="UserTask_DefineToleranceRules" targetRef="Task_ImplementLoanAutomateLogic" />
+    <bpmn:sequenceFlow id="Flow_LoanAutomationToNoticeEngine" sourceRef="Task_ImplementLoanAutomateLogic" targetRef="Task_ImplementNoticeTemplateEngine" />
+    <bpmn:sequenceFlow id="Flow_NoticeEngineToEnd" sourceRef="Task_ImplementNoticeTemplateEngine" targetRef="EndEvent_ConfigComplete" />
+    <bpmn:sequenceFlow id="Flow_StartOneTimeToBA" sourceRef="StartEvent_OneTimeContract" targetRef="UserTask_ConfigureNotificationSchedule" />
+    <bpmn:sequenceFlow id="Flow_BAToDeployScheduler" sourceRef="UserTask_ConfigureNotificationSchedule" targetRef="Task_DeployScheduler" />
+    <bpmn:sequenceFlow id="Flow_DeploySchedulerToScheduledTrigger" sourceRef="Task_DeployScheduler" targetRef="IntermediateCatchEvent_ScheduledTrigger" />
+    <bpmn:sequenceFlow id="Flow_ScheduledTriggerToPrepareContent" sourceRef="IntermediateCatchEvent_ScheduledTrigger" targetRef="ServiceTask_PrepareNotificationContent" />
+    <bpmn:sequenceFlow id="Flow_PrepareContentToNotifyOneTime" sourceRef="ServiceTask_PrepareNotificationContent" targetRef="SendTask_NotifyOneTime" />
+    <bpmn:sequenceFlow id="Flow_NotifyOneTimeToEnd" sourceRef="SendTask_NotifyOneTime" targetRef="EndEvent_OneTimeComplete" />
+    <bpmn:sequenceFlow id="Flow_05j3h9x" sourceRef="ServiceTask_CheckReceiptStatus" targetRef="ExclusiveGateway_ReceiptStatus" />
+    <bpmn:textAnnotation id="TextAnnotation_ReceiptRecorded">
+      <bpmn:text>receiptRecorded: true/false</bpmn:text>
+    </bpmn:textAnnotation>
+    <bpmn:association id="Association_ReceiptRecorded" sourceRef="ServiceTask_CheckReceiptStatus" targetRef="TextAnnotation_ReceiptRecorded" />
+    <bpmn:textAnnotation id="TextAnnotation_RetryPolicy">
+      <bpmn:text>retryPolicy: 3 attempts</bpmn:text>
+    </bpmn:textAnnotation>
+    <bpmn:association id="Association_RetryPolicy" sourceRef="SendTask_NotifyNoReceipt" targetRef="TextAnnotation_RetryPolicy" />
+    <bpmn:textAnnotation id="TextAnnotation_Idempotency">
+      <bpmn:text>idempotency: dedupe repeated notification attempts</bpmn:text>
+    </bpmn:textAnnotation>
+    <bpmn:association id="Association_Idempotency" sourceRef="SendTask_NotifyOneTime" targetRef="TextAnnotation_Idempotency" />
+    <bpmn:textAnnotation id="TextAnnotation_RenewalStyle">
+      <bpmn:text>Renewal Notice color: blue</bpmn:text>
+    </bpmn:textAnnotation>
+    <bpmn:association id="Association_RenewalStyle" sourceRef="SendTask_NotifyPaidFull" targetRef="TextAnnotation_RenewalStyle" />
+    <bpmn:textAnnotation id="TextAnnotation_LapseStyle">
+      <bpmn:text>Lapse Notice color: red</bpmn:text>
+    </bpmn:textAnnotation>
+    <bpmn:association id="Association_LapseStyle" sourceRef="SendTask_NotifyNoReceipt" targetRef="TextAnnotation_LapseStyle" />
+    <bpmn:textAnnotation id="TextAnnotation_BillingStyle">
+      <bpmn:text>Billing Notice color: purple</bpmn:text>
+    </bpmn:textAnnotation>
+    <bpmn:association id="Association_BillingStyle" sourceRef="SendTask_NotifyPartial" targetRef="TextAnnotation_BillingStyle" />
+    <bpmn:textAnnotation id="TextAnnotation_NoticeTemplate">
+      <bpmn:text>NoticeTemplate manages SMS/Email content drafted by BA</bpmn:text>
+    </bpmn:textAnnotation>
+    <bpmn:association id="Association_NoticeTemplate" sourceRef="Task_ImplementNoticeTemplateEngine" targetRef="TextAnnotation_NoticeTemplate" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_RenewalReminder">
+    <bpmndi:BPMNPlane id="BPMNPlane_RenewalReminder" bpmnElement="Process_RenewalReminder">
+      <bpmndi:BPMNShape id="Shape_Lane_Dev" bpmnElement="Lane_Dev" isHorizontal="true">
+        <dc:Bounds x="160" y="1050" width="1520" height="270" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Lane_BA" bpmnElement="Lane_BA" isHorizontal="true">
+        <dc:Bounds x="160" y="810" width="1520" height="240" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Lane_System" bpmnElement="Lane_System" isHorizontal="true">
+        <dc:Bounds x="160" y="210" width="1520" height="600" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Lane_Customer" bpmnElement="Lane_Customer" isHorizontal="true">
+        <dc:Bounds x="160" y="80" width="1520" height="130" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_IntermediateCatchEvent_TolerancePeriod" bpmnElement="IntermediateCatchEvent_TolerancePeriod">
+        <dc:Bounds x="980" y="630" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="957" y="666" width="83" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_EndEvent_LapsedTolerance" bpmnElement="EndEvent_LapsedTolerance">
+        <dc:Bounds x="1080" y="630" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1080" y="666" width="37" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_IntermediateCatchEvent_15DaysBeforeRenewal" bpmnElement="IntermediateCatchEvent_15DaysBeforeRenewal">
+        <dc:Bounds x="280" y="262" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="194" y="266" width="76" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_StartEvent_OneTimeContract" bpmnElement="StartEvent_OneTimeContract">
+        <dc:Bounds x="212" y="832" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="192" y="868" width="76" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_ServiceTask_CheckReceiptStatus" bpmnElement="ServiceTask_CheckReceiptStatus">
+        <dc:Bounds x="228" y="438" width="140" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_SendTask_NotifyPaidFull" bpmnElement="SendTask_NotifyPaidFull">
+        <dc:Bounds x="710" y="220" width="120" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_SendTask_NotifyPartial" bpmnElement="SendTask_NotifyPartial">
+        <dc:Bounds x="710" y="360" width="120" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_SendTask_NotifyNoReceipt" bpmnElement="SendTask_NotifyNoReceipt">
+        <dc:Bounds x="710" y="510" width="120" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_EndEvent_Active" bpmnElement="EndEvent_Active">
+        <dc:Bounds x="892" y="242" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="895" y="278" width="30" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_ServiceTask_ConfirmReceipt" bpmnElement="ServiceTask_ConfirmReceipt">
+        <dc:Bounds x="980" y="700" width="140" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_UserTask_GoToPaymentGateway" bpmnElement="UserTask_GoToPaymentGateway">
+        <dc:Bounds x="726" y="640" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_StartEvent_Config" bpmnElement="StartEvent_Config">
+        <dc:Bounds x="212" y="952" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="197" y="988" width="66" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_UserTask_DefineToleranceRules" bpmnElement="UserTask_DefineToleranceRules">
+        <dc:Bounds x="400" y="930" width="180" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_ImplementLoanAutomateLogic" bpmnElement="Task_ImplementLoanAutomateLogic">
+        <dc:Bounds x="400" y="1120" width="180" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_StartEvent_PeriodicContract" bpmnElement="StartEvent_PeriodicContract">
+        <dc:Bounds x="280" y="142" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="263" y="104.5" width="70" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_ImplementNoticeTemplateEngine" bpmnElement="Task_ImplementNoticeTemplateEngine">
+        <dc:Bounds x="600" y="1120" width="180" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_EndEvent_ConfigComplete" bpmnElement="EndEvent_ConfigComplete">
+        <dc:Bounds x="672" y="1222" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="657" y="1258" width="66" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_UserTask_ConfigureNotificationSchedule" bpmnElement="UserTask_ConfigureNotificationSchedule">
+        <dc:Bounds x="716" y="830" width="180" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_DeployScheduler" bpmnElement="Task_DeployScheduler">
+        <dc:Bounds x="890" y="1070" width="180" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_IntermediateCatchEvent_ScheduledTrigger" bpmnElement="IntermediateCatchEvent_ScheduledTrigger">
+        <dc:Bounds x="1112" y="1092" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1085" y="1068" width="90" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_ServiceTask_PrepareNotificationContent" bpmnElement="ServiceTask_PrepareNotificationContent">
+        <dc:Bounds x="1160" y="830" width="180" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_SendTask_NotifyOneTime" bpmnElement="SendTask_NotifyOneTime">
+        <dc:Bounds x="1385" y="830" width="180" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_ExclusiveGateway_ReceiptStatus" bpmnElement="ExclusiveGateway_ReceiptStatus" isMarkerVisible="true">
+        <dc:Bounds x="405" y="453" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="471" y="471" width="78" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_ServiceTask_ApplyLoanAutomate" bpmnElement="ServiceTask_ApplyLoanAutomate">
+        <dc:Bounds x="860" y="360" width="140" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_EndEvent_ActiveViaLoan" bpmnElement="EndEvent_ActiveViaLoan">
+        <dc:Bounds x="1177" y="327" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1158" y="363" width="75" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_EndEvent_Lapsed" bpmnElement="EndEvent_Lapsed">
+        <dc:Bounds x="1177" y="457" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1177" y="493" width="37" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_ExclusiveGateway_LoanDecision" bpmnElement="ExclusiveGateway_LoanDecision" isMarkerVisible="true">
+        <dc:Bounds x="1035" y="387" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1092" y="405" width="76" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_EndEvent_OneTimeComplete" bpmnElement="EndEvent_OneTimeComplete">
+        <dc:Bounds x="1612" y="852" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1603" y="888" width="55" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Edge_Association_ReceiptRecorded" bpmnElement="Association_ReceiptRecorded">
+        <di:waypoint x="298" y="518" />
+        <di:waypoint x="307" y="535" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Association_RetryPolicy" bpmnElement="Association_RetryPolicy">
+        <di:waypoint x="809" y="510" />
+        <di:waypoint x="799" y="500" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Association_Idempotency" bpmnElement="Association_Idempotency">
+        <di:waypoint x="1477" y="910" />
+        <di:waypoint x="1481" y="920" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNShape id="Shape_TextAnnotation_ReceiptRecorded" bpmnElement="TextAnnotation_ReceiptRecorded">
+        <dc:Bounds x="208" y="535" width="180" height="45" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_TextAnnotation_RetryPolicy" bpmnElement="TextAnnotation_RetryPolicy">
+        <dc:Bounds x="680" y="455" width="180" height="45" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_TextAnnotation_Idempotency" bpmnElement="TextAnnotation_Idempotency">
+        <dc:Bounds x="1400" y="920" width="190" height="45" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Edge_Flow_NotifyNoReceiptToTolerance" bpmnElement="Flow_NotifyNoReceiptToTolerance">
+        <di:waypoint x="830" y="568" />
+        <di:waypoint x="905" y="568" />
+        <di:waypoint x="905" y="643" />
+        <di:waypoint x="981" y="643" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_ToleranceToLapsed" bpmnElement="Flow_ToleranceToLapsed">
+        <di:waypoint x="1016" y="648" />
+        <di:waypoint x="1080" y="648" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_StartToTimer" bpmnElement="Flow_StartToTimer">
+        <di:waypoint x="298" y="178" />
+        <di:waypoint x="298" y="262" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_TimerToCheckReceipt" bpmnElement="Flow_TimerToCheckReceipt">
+        <di:waypoint x="298" y="298" />
+        <di:waypoint x="298" y="438" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_StartOneTimeToBA" bpmnElement="Flow_StartOneTimeToBA">
+        <di:waypoint x="248" y="850" />
+        <di:waypoint x="716" y="850" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_05j3h9x_di" bpmnElement="Flow_05j3h9x">
+        <di:waypoint x="368" y="478" />
+        <di:waypoint x="405" y="478" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_ReceiptFull" bpmnElement="Flow_ReceiptFull">
+        <di:waypoint x="430" y="453" />
+        <di:waypoint x="430" y="260" />
+        <di:waypoint x="710" y="260" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="470" y="243" width="45" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_NotifyPaidFullToActive" bpmnElement="Flow_NotifyPaidFullToActive">
+        <di:waypoint x="830" y="260" />
+        <di:waypoint x="892" y="260" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_ReceiptPartial" bpmnElement="Flow_ReceiptPartial">
+        <di:waypoint x="430" y="453" />
+        <di:waypoint x="430" y="400" />
+        <di:waypoint x="710" y="400" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="474" y="383" width="85" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_NotifyPartialToLoanAutomate" bpmnElement="Flow_NotifyPartialToLoanAutomate">
+        <di:waypoint x="830" y="400" />
+        <di:waypoint x="860" y="400" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_ReceiptNone" bpmnElement="Flow_ReceiptNone">
+        <di:waypoint x="430" y="503" />
+        <di:waypoint x="430" y="550" />
+        <di:waypoint x="710" y="550" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="485" y="533" width="55" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_NotifyNoReceiptToPaymentGateway" bpmnElement="Flow_NotifyNoReceiptToPaymentGateway">
+        <di:waypoint x="806" y="590" />
+        <di:waypoint x="806" y="640" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_PaymentGatewayToConfirmReceipt" bpmnElement="Flow_PaymentGatewayToConfirmReceipt">
+        <di:waypoint x="886" y="710" />
+        <di:waypoint x="886" y="720" />
+        <di:waypoint x="980" y="720" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_ConfirmReceiptToGateway" bpmnElement="Flow_ConfirmReceiptToGateway">
+        <di:waypoint x="980" y="740" />
+        <di:waypoint x="430" y="740" />
+        <di:waypoint x="430" y="503" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_ConfigToToleranceRules" bpmnElement="Flow_ConfigToToleranceRules">
+        <di:waypoint x="248" y="970" />
+        <di:waypoint x="400" y="970" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_ToleranceRulesToLoanAutomation" bpmnElement="Flow_ToleranceRulesToLoanAutomation">
+        <di:waypoint x="490" y="1010" />
+        <di:waypoint x="490" y="1120" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_LoanAutomationToNoticeEngine" bpmnElement="Flow_LoanAutomationToNoticeEngine">
+        <di:waypoint x="580" y="1160" />
+        <di:waypoint x="600" y="1160" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_NoticeEngineToEnd" bpmnElement="Flow_NoticeEngineToEnd">
+        <di:waypoint x="690" y="1200" />
+        <di:waypoint x="690" y="1222" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_BAToDeployScheduler" bpmnElement="Flow_BAToDeployScheduler">
+        <di:waypoint x="896" y="870" />
+        <di:waypoint x="980" y="870" />
+        <di:waypoint x="980" y="1070" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_DeploySchedulerToScheduledTrigger" bpmnElement="Flow_DeploySchedulerToScheduledTrigger">
+        <di:waypoint x="1070" y="1155" />
+        <di:waypoint x="1130" y="1155" />
+        <di:waypoint x="1130" y="1128" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_ScheduledTriggerToPrepareContent" bpmnElement="Flow_ScheduledTriggerToPrepareContent">
+        <di:waypoint x="1147" y="1105" />
+        <di:waypoint x="1250" y="1105" />
+        <di:waypoint x="1250" y="910" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_PrepareContentToNotifyOneTime" bpmnElement="Flow_PrepareContentToNotifyOneTime">
+        <di:waypoint x="1340" y="870" />
+        <di:waypoint x="1385" y="870" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_NotifyOneTimeToEnd" bpmnElement="Flow_NotifyOneTimeToEnd">
+        <di:waypoint x="1565" y="870" />
+        <di:waypoint x="1612" y="869" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_ApplyLoanToLoanDecision" bpmnElement="Flow_ApplyLoanToLoanDecision">
+        <di:waypoint x="1000" y="412" />
+        <di:waypoint x="1035" y="412" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_LoanApproved" bpmnElement="Flow_LoanApproved">
+        <di:waypoint x="1060" y="387" />
+        <di:waypoint x="1107" y="345" />
+        <di:waypoint x="1177" y="345" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1083" y="326" width="48" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_LoanRejected" bpmnElement="Flow_LoanRejected">
+        <di:waypoint x="1060" y="437" />
+        <di:waypoint x="1107" y="475" />
+        <di:waypoint x="1177" y="475" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1095" y="478" width="44" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>
